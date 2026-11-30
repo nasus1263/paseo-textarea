@@ -18,9 +18,9 @@ function show(r) {
     ? v.slice(0, r.start) + "|" + v.slice(r.start)
     : v.slice(0, r.start) + "[" + v.slice(r.start, r.end) + "]" + v.slice(r.end);
 }
-const run = (s, k, mods, open = false) => {
+const run = (s, k, mods, open = false, justPaired = false) => {
   const { text, start, end } = parse(s);
-  return show(editForKey(text, start, end, key(k, mods), open));
+  return show(editForKey(text, start, end, key(k, mods), open, justPaired));
 };
 
 test("Enter continues bullets, numbers and indent", () => {
@@ -89,4 +89,12 @@ test("-> and <- become arrows; <- drops the auto-closed >", () => {
   assert.equal(run("a <|", "-"), "a ←|");
   assert.equal(run("<!--|", ">"), null);
   assert.equal(run("x|", ">"), null);
+});
+test("Backspace right after an auto-close removes the pair, otherwise only the opening", () => {
+  for (const [o, c] of [["(", ")"], ["<", ">"], ["{", "}"], ["`", "`"]]) {
+    assert.equal(run(`a${o}|${c}b`, "Backspace", {}, false, true), "a|b");
+    assert.equal(run(`a${o}|${c}b`, "Backspace"), null);
+  }
+  assert.equal(run("a(|b", "Backspace", {}, false, true), null);
+  assert.equal(run("a[(|)]", "Backspace", {}, false, true), null);
 });

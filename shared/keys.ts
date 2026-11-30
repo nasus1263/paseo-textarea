@@ -12,6 +12,7 @@ export interface KeyInfo {
  * Maps a keydown in the composer to an edit, or null to leave the key to Paseo. Enter, Tab and
  * the arrows are left alone while the autocomplete popover is open.
  * Only Shift+Enter is handled; plain Enter and Ctrl+Enter always stay Paseo's.
+ * `justPaired` means the previous key auto-closed the pair around the caret, so Backspace removes both.
  */
 export function editForKey(
   text: string,
@@ -19,6 +20,7 @@ export function editForKey(
   end: number,
   k: KeyInfo,
   popoverOpen: boolean,
+  justPaired = false,
 ): edit.Edit | null {
   const letter = k.key.length === 1 ? k.key.toLowerCase() : k.key;
 
@@ -46,6 +48,7 @@ export function editForKey(
     return edit.newline(text, start, end);
   }
 
+  if (k.key === "Backspace") return justPaired && !k.shift ? edit.unpair(text, start, end) : null;
   if (k.key.length !== 1) return null;
   return (
     edit.arrow(text, start, end, k.key) ??

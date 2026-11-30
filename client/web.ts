@@ -1,5 +1,5 @@
 import { Platform } from "react-native";
-import { type Edit, lineAt, deleteLine, pasteLineAbove } from "../shared/edit";
+import { type Edit, autoClose, lineAt, deleteLine, pasteLineAbove } from "../shared/edit";
 import { editForKey } from "../shared/keys";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
@@ -88,6 +88,8 @@ export function apply(el: DomTextarea, next: Edit): void {
 export function installTextareaKeys(): () => void {
   if (Platform.OS !== "web") return () => {};
   let lineClip: string | null = null;
+  /** The auto-close the last key made: where the caret sat and what the text was right after it. */
+  let paired: { el: DomTextarea; value: string; pos: number } | null = null;
 
   const keydown = (event: DomKeyEvent) => {
     const el = editable(event.target);
@@ -100,17 +102,28 @@ export function installTextareaKeys(): () => void {
       handler.onStash(el);
       return;
     }
+    const old = el.value;
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    const justPaired = paired !== null && paired.el === el && paired.value === old && paired.pos === start && start === end;
+    paired = null;
     const next = editForKey(
-      el.value,
-      el.selectionStart,
-      el.selectionEnd,
+      old,
+      start,
+      end,
       { key: event.key, ctrl: event.ctrlKey, shift: event.shiftKey, alt: event.altKey, meta: event.metaKey },
       el.hasAttribute(COMPOSER) && document.querySelector(POPOVER) !== null,
+      justPaired,
     );
     if (!next) return;
     event.preventDefault();
     event.stopPropagation();
     apply(el, next);
+    if (next.value === autoClose(old, start, end, event.key)?.value) paired = { el, value: next.value, pos: next.start };
+  };
+  // Clicking moves the caret, so a later Backspace is no longer "right after" the auto-close.
+  const pointerdown = () => {
+    paired = null;
   };
 
   // Copy or cut with nothing selected takes the whole cursor line.
@@ -139,11 +152,13 @@ export function installTextareaKeys(): () => void {
   const copy = copyOrCut(false);
   const cut = copyOrCut(true);
   window.addEventListener("keydown", keydown, true);
+  window.addEventListener("pointerdown", pointerdown, true);
   window.addEventListener("copy", copy, true);
   window.addEventListener("cut", cut, true);
   window.addEventListener("paste", paste, true);
   return () => {
     window.removeEventListener("keydown", keydown, true);
+    window.removeEventListener("pointerdown", pointerdown, true);
     window.removeEventListener("copy", copy, true);
     window.removeEventListener("cut", cut, true);
     window.removeEventListener("paste", paste, true);

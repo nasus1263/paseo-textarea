@@ -216,6 +216,14 @@ export function autoClose(text: string, start: number, end: number, opening: str
   };
 }
 
+/** Backspace right after an auto-close removes the pair it added. */
+export function unpair(text: string, start: number, end: number): Edit | null {
+  if (start !== end || start === 0) return null;
+  const close = AUTO_CLOSE[text[start - 1]];
+  if (close === undefined || text[start] !== close) return null;
+  return { value: text.slice(0, start - 1) + text.slice(start + 1), start: start - 1, end: start - 1 };
+}
+
 /** Enter keeps indentation and list markers; on an empty marker or indent line it removes one level. */
 export function newline(text: string, start: number, end: number): Edit | null {
   if (start !== end) return null;
